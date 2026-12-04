@@ -26,7 +26,7 @@ Swift 6.3 / Xcode 27.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.2.0")
+    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.3.0")
 ]
 ```
 
@@ -135,6 +135,11 @@ enum AppScreenshots {
     ], fixedTime: ISO8601DateFormatter().date(from: "2026-12-04T09:41:00Z"))
 }
 ```
+
+A plan may name the catalog to seed, when the screenshots want fuller content than the demo a
+newcomer explores: `ScreenshotPlan(…, catalog: ShowcaseCatalog())` or `catalogIdentifier:
+"myapp.showcase"`. Only the identifier reaches the app, which resolves it to its catalog
+(`session.catalog`); `nil` means the app's own demo content.
 
 ### 3. The test
 

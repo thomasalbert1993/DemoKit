@@ -105,15 +105,34 @@ public struct ScreenshotPlan<Route: Codable & Sendable>: Sendable {
     /// The instant the demo content is dated from in every shot, the system clock when `nil`.
     public var fixedTime: Date?
 
+    /// The identifier of the catalog the app seeds for the shots, `nil` for its own demo
+    /// content — a set authored for the screenshots, say, fuller than the one a newcomer
+    /// explores. The app resolves the identifier to its catalog (see `DemoLaunch.catalog`).
+    public var catalog: String?
+
     /// Creates a plan.
     ///
     /// - Parameter locales: The locales to run.
     /// - Parameter shots: The shots to take in each locale.
     /// - Parameter fixedTime: The instant the demo content is dated from.
-    public init(locales: [DemoLocale], shots: [Shot<Route>], fixedTime: Date? = nil) {
+    /// - Parameter catalog: The catalog the app seeds for the shots, `nil` for its own demo
+    ///   content; only its `identifier` reaches the app.
+    public init(locales: [DemoLocale], shots: [Shot<Route>], fixedTime: Date? = nil, catalog: (any DemoCatalog)? = nil) {
+        self.init(locales: locales, shots: shots, fixedTime: fixedTime, catalogIdentifier: catalog?.identifier)
+    }
+
+    /// Creates a plan naming its catalog, for a catalog the test bundle can't link.
+    ///
+    /// - Parameter locales: The locales to run.
+    /// - Parameter shots: The shots to take in each locale.
+    /// - Parameter fixedTime: The instant the demo content is dated from.
+    /// - Parameter catalogIdentifier: The identifier of the catalog the app seeds, `nil` for
+    ///   its own demo content.
+    public init(locales: [DemoLocale], shots: [Shot<Route>], fixedTime: Date? = nil, catalogIdentifier: String?) {
         self.locales = locales
         self.shots = shots
         self.fixedTime = fixedTime
+        self.catalog = catalogIdentifier
     }
 
     /// The shots taken on a device family, with their 1-based index in the plan (the index
@@ -134,6 +153,6 @@ public struct ScreenshotPlan<Route: Codable & Sendable>: Sendable {
     /// - Parameter shot: The shot.
     /// - Parameter locale: The locale.
     public func launch(for shot: Shot<Route>, in locale: DemoLocale) -> DemoLaunch<Route> {
-        DemoLaunch(locale: locale, route: shot.route, fixedTime: fixedTime, orientation: shot.orientation, appearance: shot.appearance)
+        DemoLaunch(locale: locale, route: shot.route, fixedTime: fixedTime, orientation: shot.orientation, appearance: shot.appearance, catalog: catalog)
     }
 }

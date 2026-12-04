@@ -110,3 +110,35 @@ private extension Array where Element == String {
         return indices.dropLast().contains { self[$0] == pair[0] && self[$0 + 1] == pair[1] }
     }
 }
+
+struct ScreenshotPlanCatalogTests {
+
+    private struct Catalog: DemoCatalog {
+        let identifier = "app.screenshots"
+        let version = 3
+        func makeContent(locale: Locale, clock: DemoClock) -> String { "content" }
+    }
+
+    @Test func planCarriesItsCatalogIdentifier() throws {
+        let plan = ScreenshotPlan(locales: [.enUS], shots: [Shot("home", route: TestRoute.list)], catalog: Catalog())
+        #expect(plan.catalog == "app.screenshots")
+        let launch = plan.launch(for: plan.shots[0], in: .enUS)
+        #expect(launch.catalog == "app.screenshots")
+
+        let decoded = try DemoLaunch<TestRoute>.decode(try launch.encoded())
+        #expect(decoded.catalog == "app.screenshots")
+    }
+
+    @Test func planWithoutCatalogSeedsTheAppsOwn() throws {
+        let plan = ScreenshotPlan(locales: [.enUS], shots: [Shot("home", route: TestRoute.list)])
+        #expect(plan.catalog == nil)
+        let decoded = try DemoLaunch<TestRoute>.decode(try plan.launch(for: plan.shots[0], in: .enUS).encoded())
+        #expect(decoded.catalog == nil)
+    }
+
+    @Test func olderLaunchesWithoutTheKeyStillDecode() throws {
+        let json = #"{"appearance":"dark","locale":{"language":"en","region":"US"},"orientation":"portrait","route":{"list":{}}}"#
+        let decoded = try DemoLaunch<TestRoute>.decode(Data(json.utf8).base64EncodedString())
+        #expect(decoded.catalog == nil)
+    }
+}

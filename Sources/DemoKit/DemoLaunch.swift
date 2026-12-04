@@ -32,6 +32,11 @@ public struct DemoLaunch<Route: Codable & Sendable>: Codable, Sendable {
     /// The interface appearance.
     public var appearance: DemoAppearance
 
+    /// The identifier of the `DemoCatalog` to seed (see `DemoCatalog.identifier`), `nil` for
+    /// the app's own demo content. The catalog itself lives in the app; only its name
+    /// crosses from the test to the app.
+    public var catalog: String?
+
     /// Creates a launch descriptor.
     ///
     /// - Parameter locale: The locale the app runs in.
@@ -39,12 +44,14 @@ public struct DemoLaunch<Route: Codable & Sendable>: Codable, Sendable {
     /// - Parameter fixedTime: The instant the demo content is dated from, `nil` for the system clock.
     /// - Parameter orientation: The interface orientation.
     /// - Parameter appearance: The interface appearance.
-    public init(locale: DemoLocale, route: Route, fixedTime: Date? = nil, orientation: ShotOrientation = .portrait, appearance: DemoAppearance = .dark) {
+    /// - Parameter catalog: The identifier of the catalog to seed, `nil` for the app's own.
+    public init(locale: DemoLocale, route: Route, fixedTime: Date? = nil, orientation: ShotOrientation = .portrait, appearance: DemoAppearance = .dark, catalog: String? = nil) {
         self.locale = locale
         self.route = route
         self.fixedTime = fixedTime
         self.orientation = orientation
         self.appearance = appearance
+        self.catalog = catalog
     }
 
     /// The clock the demo content is dated with: stopped at `fixedTime`, else the system's.

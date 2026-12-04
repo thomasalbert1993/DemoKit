@@ -124,6 +124,9 @@ public final class ScreenshotSession<Route: DemoRoute>: DemoScreenReporting {
     /// The locale the demo content is resolved for, the run's.
     public var locale: Locale { launch.locale.locale }
 
+    /// The identifier of the catalog to seed, `nil` for the app's own demo content.
+    public var catalog: String? { launch.catalog }
+
     /// How long every screen is left to settle before the marker goes up, on top of a
     /// screen's own extra delay.
     public var settleDelay: TimeInterval = 0.8
