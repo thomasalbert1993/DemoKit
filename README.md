@@ -26,7 +26,7 @@ Swift 6.3 / Xcode 27.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.6.0")
+    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.7.0")
 ]
 ```
 
@@ -34,6 +34,7 @@ dependencies: [
 |---|---|---|
 | `DemoKit` | the app (and the UI test bundle) | content toolkit, `DemoSession`, `DemoLaunch`, `ScreenshotPlan`, `DemoReady` |
 | `DemoKitScreenshots` | the UI test bundle only (imports XCTest) | `ScreenshotRunner` |
+| `DemoKitOrchestration` | a macOS tool (`swift run`) | `ScreenshotOrchestrator`, `Simulator`, `Shell` |
 
 ## Core concepts
 
@@ -227,19 +228,29 @@ in the shot's locale with no code in the app.
 ### 5. The host
 
 The status bar is the simulator's: the host sets it before each run, from the same typed values.
+`DemoKitOrchestration` does the whole loop from a small macOS tool — build once, then per device
+boot, appearance, status bar, `xcodebuild test-without-building`, and a table of the PNG sizes:
 
 ```swift
-let targets: [ScreenshotDeviceTarget] = [
-    .init(simulatorName: "iPhone 17 Pro Max", runtime: "iOS 27.2"),
-    .init(simulatorName: "iPad Pro 13-inch (M5)", runtime: "iOS 27.2",
-          statusBar: .init(time: "21:30", batteryLevel: 80)),
-]
-// xcrun simctl status_bar <udid> <target.statusBar.simctlArguments>
-// xcrun simctl ui <udid> appearance <target.appearance>
-// xcodebuild test-without-building … -destination "platform=iOS Simulator,id=<udid>" \
-//     TEST_RUNNER_SCREENSHOTS_DIR=<dir> TEST_RUNNER_SCREENSHOTS_APPEARANCE=dark
-// xcrun simctl status_bar <udid> clear
+// Tools/Screenshots/Sources/screenshots/main.swift
+let configuration = ScreenshotOrchestrator.Configuration(
+    project: repository.appendingPathComponent("MyApp.xcodeproj"),
+    scheme: "MyApp - Screenshots",
+    testBundle: "MyAppScreenshots",
+    devices: [
+        .init(simulatorName: "iPhone 17 Pro Max", runtime: "iOS 27.2"),
+        .init(simulatorName: "iPad Pro 13-inch (M5)", runtime: "iOS 27.2", statusBar: .init(time: "21:30", batteryLevel: 80)),
+    ],
+    output: repository.appendingPathComponent("fastlane/screenshots")
+)
+try ScreenshotOrchestrator(configuration: OrchestratorOptions.apply(CommandLine.arguments.dropFirst(), to: configuration)).run()
 ```
+
+`OrchestratorOptions` reads `--devices`, `--runtime`, `--time`, `--battery`, `--appearance`, `--output`,
+`--skip-build` and `--help` over the configuration.
+
+In the app, `DemoRun.throwawayDefaults(suiteName:)` gives a run an empty `UserDefaults` suite and
+`DemoRun.disableAnimations()` turns UIKit's animations off.
 
 | Runner environment | Meaning |
 |---|---|

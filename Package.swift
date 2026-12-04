@@ -24,6 +24,11 @@ let package = Package(
             name: "DemoKitScreenshots",
             targets: ["DemoKitScreenshots"]
         ),
+        // The host side: drives the simulators and xcodebuild from a macOS tool.
+        .library(
+            name: "DemoKitOrchestration",
+            targets: ["DemoKitOrchestration"]
+        ),
     ],
     targets: [
         .target(
@@ -31,6 +36,10 @@ let package = Package(
         ),
         .target(
             name: "DemoKitScreenshots",
+            dependencies: ["DemoKit"]
+        ),
+        .target(
+            name: "DemoKitOrchestration",
             dependencies: ["DemoKit"]
         ),
         .testTarget(
