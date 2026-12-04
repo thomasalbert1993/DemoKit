@@ -26,7 +26,7 @@ Swift 6.3 / Xcode 27.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.7.0")
+    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.8.0")
 ]
 ```
 
@@ -138,20 +138,32 @@ enum AppScreenshots {
 ```
 
 A shot may play **gestures** once its route is on screen — what a user does to reach the state
-the screenshot shows, found by accessibility identifier and typed through an enum the app and
-the test bundle share:
+the screenshot shows. Controls are an enum of the app's conforming to `DemoControl` (a `key`, the
+accessibility identifier, so cases may carry a parameter), declared on the route as
+`typealias Control = AppControl`; the steps then infer it:
 
 ```swift
-enum Control: String { case networkState = "home.toolbar.networkState", networkPopover = "home.networkStatus" }
+enum AppControl: DemoControl {
+    case networkState, networkPopover
+    case serverRow(id: String)
+    var key: String {
+        switch self {
+            case .networkState: "home.toolbar.networkState"
+            case .networkPopover: "home.networkStatus"
+            case .serverRow(let id): "home.networkStatus.server.\(id)"
+        }
+    }
+}
 
 Shot("network-status", route: .home(cue: "3"), steps: [
-    .tap(Control.networkState),
-    .waitFor(Control.networkPopover),
+    .tap(.networkState),
+    .waitFor(.networkPopover),
+    .tap(.serverRow(id: "4")),
 ])
 
 // In the app
-Button { … }.demoControl(Control.networkState)
-PopoverContent().demoContainer(Control.networkPopover)
+Button { … }.demoControl(AppControl.networkState)
+PopoverContent().demoContainer(AppControl.networkPopover)
 ```
 
 `tap`, `longPress`, `swipe`, `type(_:into:)`, `waitFor`, `wait`: every step waits for its element up

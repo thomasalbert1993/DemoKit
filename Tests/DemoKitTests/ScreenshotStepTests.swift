@@ -2,34 +2,43 @@ import Foundation
 import Testing
 @testable import DemoKit
 
-private enum Control: String {
-    case networkState = "home.toolbar.networkState"
-    case networkPopover = "home.networkStatus"
+private enum TestControl: DemoControl {
+    case networkState
+    case networkPopover
+    case serverRow(id: String)
+
+    var key: String {
+        switch self {
+            case .networkState: "home.toolbar.networkState"
+            case .networkPopover: "home.networkStatus"
+            case .serverRow(let id): "home.networkStatus.server.\(id)"
+        }
+    }
+}
+
+private enum ControlRoute: DemoRoute {
+    case home
+    var screen: Screen { .home }
+    enum Screen: Hashable, Sendable { case home }
+    typealias Control = TestControl
 }
 
 struct ScreenshotStepTests {
 
-    @Test func controlsNameTheSteps() {
-        #expect(ScreenshotStep.tap(Control.networkState) == .tap(id: "home.toolbar.networkState"))
-        #expect(ScreenshotStep.waitFor(Control.networkPopover) == .waitFor(id: "home.networkStatus"))
-        #expect(ScreenshotStep.longPress(Control.networkState) == .longPress(id: "home.toolbar.networkState", seconds: 1))
-        #expect(ScreenshotStep.swipe(Control.networkPopover, .down) == .swipe(id: "home.networkStatus", direction: .down))
-        #expect(ScreenshotStep.type("Jib", into: Control.networkState) == .type(text: "Jib", into: "home.toolbar.networkState"))
+    @Test func stepsKnowTheirControl() {
+        #expect(ScreenshotStep.tap(TestControl.networkState).control?.key == "home.toolbar.networkState")
+        #expect(ScreenshotStep.type("Jib", into: TestControl.networkState).control == .networkState)
+        #expect(ScreenshotStep<TestControl>.wait(seconds: 1).control == nil)
+        #expect(ScreenshotStep.longPress(TestControl.networkState) == .longPress(.networkState, seconds: 1))
+        #expect(ScreenshotStep.tap(TestControl.serverRow(id: "4")).control?.key == "home.networkStatus.server.4")
     }
 
-    @Test func stepsKnowTheirElement() {
-        #expect(ScreenshotStep.tap(id: "a").elementIdentifier == "a")
-        #expect(ScreenshotStep.type(text: "x", into: "b").elementIdentifier == "b")
-        #expect(ScreenshotStep.wait(seconds: 1).elementIdentifier == nil)
-    }
-
-    @Test func shotCarriesItsSteps() throws {
-        let shot = Shot("network", route: TestRoute.list, steps: [.tap(Control.networkState), .waitFor(Control.networkPopover)])
-        #expect(shot.steps.count == 2)
+    @Test func shotStepsInferTheRoutesControl() {
+        let shot = Shot("network", route: ControlRoute.home, steps: [.tap(.networkState), .waitFor(.networkPopover), .tap(.serverRow(id: "4"))])
+        #expect(shot.steps.count == 3)
+        #expect(shot.steps.map { $0.control?.key } == ["home.toolbar.networkState", "home.networkStatus", "home.networkStatus.server.4"])
         #expect(shot.stepTimeout == .seconds(10))
         #expect(Shot("plain", route: TestRoute.list).steps.isEmpty)
-
-        let data = try JSONEncoder().encode(shot.steps)
-        #expect(try JSONDecoder().decode([ScreenshotStep].self, from: data) == shot.steps)
+        #expect(NoDemoControl().key.isEmpty)
     }
 }

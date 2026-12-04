@@ -20,6 +20,7 @@ import Foundation
 ///     }
 ///     enum Screen: Hashable, Sendable { case projectsList, home, editor }
 ///     typealias Environment = Connectivity      // what a run may play in, typed; omit for none
+///     typealias Control = AppControl            // what the steps tap, typed; omit for none
 /// }
 /// ```
 public protocol DemoRoute: Codable, Hashable, Sendable {
@@ -30,6 +31,9 @@ public protocol DemoRoute: Codable, Hashable, Sendable {
     /// The world a run plays in (see `DemoCatalog.Environment`), travelling whole in the
     /// launch so a plan or a shot sets it as a value: `environment: .offline`. None by default.
     associatedtype Environment: Codable & Hashable & Sendable = NoDemoEnvironment
+
+    /// The controls the shots' steps act on (see `ScreenshotStep`). None by default.
+    associatedtype Control: DemoControl = NoDemoControl
 
     /// The screen the capture shows once the route is applied.
     var screen: Screen { get }

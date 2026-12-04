@@ -59,7 +59,7 @@ public struct Shot<Route: DemoRoute>: Sendable {
     public var readyTimeout: Duration
 
     /// The gestures played once the route is on screen, before the capture, in order.
-    public var steps: [ScreenshotStep]
+    public var steps: [ScreenshotStep<Route.Control>]
 
     /// How long each step waits for its element before the shot fails.
     public var stepTimeout: Duration
@@ -82,7 +82,7 @@ public struct Shot<Route: DemoRoute>: Sendable {
     public init(
         _ name: String,
         route: Route,
-        steps: [ScreenshotStep] = [],
+        steps: [ScreenshotStep<Route.Control>] = [],
         environment: Route.Environment? = nil,
         orientation: ShotOrientation = .portrait,
         appearance: DemoAppearance = .dark,

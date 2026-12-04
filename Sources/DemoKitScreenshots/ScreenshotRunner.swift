@@ -165,16 +165,16 @@ public struct ScreenshotRunner<Route: DemoRoute> {
 
     /// Plays the steps, each waiting for its element.
     @MainActor
-    private func perform(_ steps: [ScreenshotStep], in app: XCUIApplication, timeout: TimeInterval) throws {
+    private func perform(_ steps: [ScreenshotStep<Route.Control>], in app: XCUIApplication, timeout: TimeInterval) throws {
         for step in steps {
             if case .wait(let seconds) = step {
                 RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
                 continue
             }
-            guard let id = step.elementIdentifier else { continue }
+            guard let id = step.control?.key else { continue }
             let element = app.descendants(matching: .any)[id]
             guard element.waitForExistence(timeout: timeout) else {
-                throw StepError.elementNotFound(id: id, step: step)
+                throw StepError.elementNotFound(id: id, step: "\(step)")
             }
             switch step {
                 case .tap:
@@ -200,7 +200,7 @@ public struct ScreenshotRunner<Route: DemoRoute> {
     /// A step the runner couldn't play.
     public enum StepError: Error, CustomStringConvertible {
         /// No element carries the identifier within the step timeout.
-        case elementNotFound(id: String, step: ScreenshotStep)
+        case elementNotFound(id: String, step: String)
 
         public var description: String {
             switch self {
