@@ -26,7 +26,7 @@ Swift 6.3 / Xcode 27.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.3.0")
+    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.4.0")
 ]
 ```
 
@@ -135,6 +135,26 @@ enum AppScreenshots {
     ], fixedTime: ISO8601DateFormatter().date(from: "2026-12-04T09:41:00Z"))
 }
 ```
+
+A shot may play **gestures** once its route is on screen — what a user does to reach the state
+the screenshot shows, found by accessibility identifier and typed through an enum the app and
+the test bundle share:
+
+```swift
+enum Control: String { case networkState = "home.toolbar.networkState", networkPopover = "home.networkStatus" }
+
+Shot("network-status", route: .home(cue: "3"), steps: [
+    .tap(Control.networkState),
+    .waitFor(Control.networkPopover),
+])
+
+// In the app
+Button { … }.demoControl(Control.networkState)
+PopoverContent().demoContainer(Control.networkPopover)
+```
+
+`tap`, `longPress`, `swipe`, `type(_:into:)`, `waitFor`, `wait`: every step waits for its element up
+to the shot's `stepTimeout` and fails the shot with the missing identifier otherwise.
 
 A plan may name the catalog to seed, when the screenshots want fuller content than the demo a
 newcomer explores: `ScreenshotPlan(…, catalog: ShowcaseCatalog())` or `catalogIdentifier:

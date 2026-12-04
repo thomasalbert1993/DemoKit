@@ -58,31 +58,43 @@ public struct Shot<Route: Codable & Sendable>: Sendable {
     /// How long to wait for the app to report ready before giving up on the shot.
     public var readyTimeout: Duration
 
+    /// The gestures played once the route is on screen, before the capture, in order.
+    public var steps: [ScreenshotStep]
+
+    /// How long each step waits for its element before the shot fails.
+    public var stepTimeout: Duration
+
     /// Creates a shot.
     ///
     /// - Parameter name: The file name's stem.
     /// - Parameter route: What the app shows.
+    /// - Parameter steps: The gestures played once the route is on screen, before the capture.
     /// - Parameter orientation: The interface orientation.
     /// - Parameter appearance: The interface appearance.
     /// - Parameter devices: The device families the shot is taken on.
-    /// - Parameter settleDelay: The wait after the app reports ready.
+    /// - Parameter settleDelay: The wait after the app reports ready (and after the last step).
     /// - Parameter readyTimeout: The wait for the app to report ready.
+    /// - Parameter stepTimeout: The wait of each step for its element.
     public init(
         _ name: String,
         route: Route,
+        steps: [ScreenshotStep] = [],
         orientation: ShotOrientation = .portrait,
         appearance: DemoAppearance = .dark,
         devices: DeviceFamilies = .all,
         settleDelay: Duration = .milliseconds(500),
-        readyTimeout: Duration = .seconds(60)
+        readyTimeout: Duration = .seconds(60),
+        stepTimeout: Duration = .seconds(10)
     ) {
         self.name = name
         self.route = route
+        self.steps = steps
         self.orientation = orientation
         self.appearance = appearance
         self.devices = devices
         self.settleDelay = settleDelay
         self.readyTimeout = readyTimeout
+        self.stepTimeout = stepTimeout
     }
 }
 

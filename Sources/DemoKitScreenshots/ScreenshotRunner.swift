@@ -130,6 +130,18 @@ public struct ScreenshotRunner<Route: Codable & Sendable> {
         }
         RunLoop.current.run(until: Date(timeIntervalSinceNow: shot.settleDelay.seconds))
 
+        // The gestures, then the same settle before the capture.
+        if !shot.steps.isEmpty {
+            do {
+                try perform(shot.steps, in: app, timeout: shot.stepTimeout.seconds)
+            }
+            catch {
+                XCTFail("\(locale.identifier)/\(fileName): \(error)")
+                return ScreenshotRecord(locale: locale, shotName: shot.name, index: index, fileURL: nil, size: .zero, isReady: false)
+            }
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: shot.settleDelay.seconds))
+        }
+
         let screenshot = XCUIScreen.main.screenshot()
         let data = screenshot.pngRepresentation
 
@@ -149,6 +161,53 @@ public struct ScreenshotRunner<Route: Codable & Sendable> {
             }
         }
         return ScreenshotRecord(locale: locale, shotName: shot.name, index: index, fileURL: fileURL, size: screenshot.image.size, isReady: true)
+    }
+
+    /// Plays the steps, each waiting for its element.
+    @MainActor
+    private func perform(_ steps: [ScreenshotStep], in app: XCUIApplication, timeout: TimeInterval) throws {
+        for step in steps {
+            if case .wait(let seconds) = step {
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: seconds))
+                continue
+            }
+            guard let id = step.elementIdentifier else { continue }
+            let element = app.descendants(matching: .any)[id]
+            guard element.waitForExistence(timeout: timeout) else {
+                throw StepError.elementNotFound(id: id, step: step)
+            }
+            switch step {
+                case .tap:
+                    element.tap()
+                case .longPress(_, let seconds):
+                    element.press(forDuration: seconds)
+                case .swipe(_, let direction):
+                    switch direction {
+                        case .up: element.swipeUp()
+                        case .down: element.swipeDown()
+                        case .left: element.swipeLeft()
+                        case .right: element.swipeRight()
+                    }
+                case .type(let text, _):
+                    element.tap()
+                    element.typeText(text)
+                case .waitFor, .wait:
+                    break
+            }
+        }
+    }
+
+    /// A step the runner couldn't play.
+    public enum StepError: Error, CustomStringConvertible {
+        /// No element carries the identifier within the step timeout.
+        case elementNotFound(id: String, step: ScreenshotStep)
+
+        public var description: String {
+            switch self {
+                case .elementNotFound(let id, let step):
+                    "no element \"\(id)\" for the step \(step) — is the control named with demoControl(_:)?"
+            }
+        }
     }
 
     @MainActor
