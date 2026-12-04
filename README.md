@@ -26,7 +26,7 @@ Swift 6.3 / Xcode 27.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.1.0")
+    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.2.0")
 ]
 ```
 
@@ -46,6 +46,8 @@ dependencies: [
 | `DemoLaunch<Route>` | What a screenshot run asks of the app at launch, carried by launch arguments. |
 | `ScreenshotPlan<Route>` / `Shot<Route>` | The locales to run and the shots to take. |
 | `StatusBarOverride` / `ScreenshotDeviceTarget` | The simulator's status bar and appearance, for the host. |
+| `DemoRoute` / `ScreenshotSession<Route>` | The run from the app's side: the route, and when the capture may be taken. |
+| `View.demoScreen(_:)` | A view declares the screen it is; the session raises the marker when it is the route's. |
 | `DemoReady` | The accessibility marker the app raises once a route is laid out. |
 | `ScreenshotRunner<Route>` | The XCUITest loop: launch, wait, capture, write. |
 
@@ -156,21 +158,36 @@ the `DemoReady` marker, lets the layout settle, captures `XCUIScreen.main`, writ
 
 ### 4. The app
 
+The route maps to the screen the capture ends on (`DemoRoute`), and a `ScreenshotSession`
+decides when the marker goes up: once the app said its content is in place **and** the route's
+screen appeared. Any other screen's appearance is ignored, so a Home a route passes through on
+its way to a modal never reports in the modal's place.
+
 ```swift
-// As early as possible (before the UI): is this a screenshot run?
-if let launch = DemoLaunch<ScreenshotRoute>.current() {
-    // ephemeral store, blocked network, animations off, launch.locale, launch.clock…
-    seedDemo(clock: launch.clock, locale: launch.locale.locale)
-    apply(launch.route)
+extension ScreenshotRoute: DemoRoute {
+    enum Screen: Hashable, Sendable { case projectsList, home, editor }
+    var screen: Screen { … }
 }
 
-// Once the route is applied and laid out
-DemoReady.markReady(value: "home")
+// As early as possible (before the UI): is this a screenshot run?
+switch DemoLaunch<ScreenshotRoute>.detect() {
+    case .launch(let launch):
+        let session = ScreenshotSession(launch: launch)      // ephemeral store, blocked network…
+        seedDemo(clock: session.clock, locale: session.locale)
+        session.contentDidLoad()
+    case .unreadable(let reason): log(reason)                 // a normal launch, and why
+    case .none: break
+}
+
+// In the views: declare the screen, nothing else
+HomeView()
+    .demoScreen(ScreenshotRoute.Screen.home, extraDelay: 0.7)   // the breakdown scrolls after it appears
 ```
 
-`DemoReady.markReady` raises a one-point transparent window above everything: a marker that
-XCUITest finds even when the app's content lives under sheets and covers. In a hierarchy
-without modals, `View.demoReadyMarker(isReady)` does the same.
+`detect()` never reports a run inside a unit-test host, so a scheme carrying the argument can't
+turn the tests into one. Under the hood `DemoReady.markReady` raises a one-point transparent
+window above everything: a marker that XCUITest finds even when the app's content lives under
+sheets and covers. In a hierarchy without modals, `View.demoReadyMarker(isReady)` does the same.
 
 The launch arguments also carry `-AppleLanguages (fr) -AppleLocale fr_FR`, so the process runs
 in the shot's locale with no code in the app.

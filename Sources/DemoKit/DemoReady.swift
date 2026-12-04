@@ -68,6 +68,15 @@ extension DemoReady {
         return window
     }
 }
+#else
+extension DemoReady {
+
+    /// No window to raise on this platform: nothing happens. `View.demoReadyMarker` is the way.
+    ///
+    /// - Parameter value: What the marker tells about.
+    @MainActor
+    public static func markReady(value: String) {}
+}
 #endif
 
 #if canImport(SwiftUI)
