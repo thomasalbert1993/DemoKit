@@ -1,0 +1,211 @@
+# DemoKit
+
+A small toolkit for the two things an app needs around a **demo**: content a newcomer can
+explore with some features withheld, and reproducible **App Store screenshots** described as
+typed Swift values rather than shell scripts or JSON.
+
+- **Storage-agnostic.** DemoKit holds no entities and knows no database: your catalog produces
+  plain values, your app persists them.
+- **Typed scenarios.** Locales, shots, routes, orientation, status bar — all Swift, all `Codable`.
+- **No fastlane.** A UI test bundle and `xcodebuild` are enough; the host sets the simulator's
+  status bar with `simctl` from the same typed values.
+
+## Requirements
+
+| Platform | Minimum |
+|---|---|
+| iOS | 18 |
+| macOS | 15 |
+| tvOS | 18 |
+| watchOS | 11 |
+| visionOS | 2 |
+
+Swift 6.3 / Xcode 27.
+
+## Installation
+
+```swift
+dependencies: [
+    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.1.0")
+]
+```
+
+| Product | Link it from | Holds |
+|---|---|---|
+| `DemoKit` | the app (and the UI test bundle) | content toolkit, `DemoSession`, `DemoLaunch`, `ScreenshotPlan`, `DemoReady` |
+| `DemoKitScreenshots` | the UI test bundle only (imports XCTest) | `ScreenshotRunner` |
+
+## Core concepts
+
+| Type | Role |
+|---|---|
+| `LocalizedText` | A text in several languages, resolved for a locale when the content is built. |
+| `DemoClock` | Where "now" comes from: the system, or a fixed instant for reproducible dates. |
+| `DemoCatalog` | A content set your app knows how to persist: `makeContent(locale:clock:)`. |
+| `DemoSession<Feature>` | The demo state: active for a context, with the features it withholds. |
+| `DemoLaunch<Route>` | What a screenshot run asks of the app at launch, carried by launch arguments. |
+| `ScreenshotPlan<Route>` / `Shot<Route>` | The locales to run and the shots to take. |
+| `StatusBarOverride` / `ScreenshotDeviceTarget` | The simulator's status bar and appearance, for the host. |
+| `DemoReady` | The accessibility marker the app raises once a route is laid out. |
+| `ScreenshotRunner<Route>` | The XCUITest loop: launch, wait, capture, write. |
+
+## Demo content
+
+Author the content as plain values, with `LocalizedText` where the copy is translated:
+
+```swift
+struct DemoContent: Sendable {
+    var projectName: LocalizedText
+    var scenes: [Scene]
+    struct Scene: Sendable { var name: LocalizedText; var durationMs: Double }
+}
+
+struct ConcertCatalog: DemoCatalog {
+    let identifier = "myapp.concert"
+    let version = 1
+
+    func makeContent(locale: Locale, clock: DemoClock) -> DemoContent {
+        DemoContent(
+            projectName: .en("Northern Lights — Live", fr: "Northern Lights — Live"),
+            scenes: [
+                .init(name: .en("Opening", fr: "Ouverture"), durationMs: 150_000),
+                .init(name: "Midnight Sun", durationMs: 225_000),   // a literal reads the same everywhere
+            ]
+        )
+    }
+}
+```
+
+The app resolves the texts with `resolved(for: locale)` and dates its rows with the clock
+(`clock.date(daysAgo: 12)`), then writes them to its own store. `identifier` and `version` are
+worth stamping on what was seeded, so a later release can offer a re-seed.
+
+## Demo session and gating
+
+```swift
+enum DemoFeature: Hashable, Sendable { case cloudSync, serverConnection, mediaPlayback }
+
+let session = DemoSession<DemoFeature>(restrictedFeatures: [.cloudSync, .serverConnection, .mediaPlayback])
+session.onBlocked = { feature in toast.show("Not available in the demo", action: "Sign in") }
+
+// When the demo project opens / closes
+session.activate(context: project.id)
+session.deactivate()
+
+// Where an action lives (an interactor, a view model)
+session.perform(.serverConnection) {
+    connect(to: server)              // skipped while the demo is active; onBlocked is told
+}
+
+// Or around a control that owns its action
+Button("Connect") { … }
+    .demoGated(.serverConnection, in: session)
+```
+
+The session decides and reports; it shows nothing. An inactive session allows everything,
+so code outside the demo context pays nothing.
+
+## Screenshots
+
+### 1. A route shared by the app and the UI test bundle
+
+Any `Codable` type. Keep it semantic (a cue *number*, not an id), so the plan survives a re-seed.
+
+```swift
+enum ScreenshotRoute: Codable, Hashable, Sendable {
+    case projectsList
+    case home(cue: String)
+    case editor(cue: String)
+}
+```
+
+### 2. The plan, in the UI test bundle
+
+```swift
+import DemoKit
+
+enum AppScreenshots {
+    static let plan = ScreenshotPlan(locales: [.enUS, .frFR], shots: [
+        Shot("home",           route: .home(cue: "3")),
+        Shot("home-landscape", route: .home(cue: "3"), orientation: .landscape, devices: .pad),
+        Shot("editor",         route: .editor(cue: "5")),
+        Shot("projects",       route: .projectsList),
+    ], fixedTime: ISO8601DateFormatter().date(from: "2026-12-04T09:41:00Z"))
+}
+```
+
+### 3. The test
+
+```swift
+import XCTest
+import DemoKit
+import DemoKitScreenshots
+
+final class ScreenshotTests: XCTestCase {
+    @MainActor
+    func testScreenshots() throws {
+        continueAfterFailure = true
+        try ScreenshotRunner(plan: AppScreenshots.plan).run(in: self)
+    }
+}
+```
+
+For every locale and shot the runner launches the app with the shot's `DemoLaunch`, waits for
+the `DemoReady` marker, lets the layout settle, captures `XCUIScreen.main`, writes
+`<SCREENSHOTS_DIR>/<locale>/<device>-<NN>-<shot>.png` and attaches the PNG to the test.
+
+### 4. The app
+
+```swift
+// As early as possible (before the UI): is this a screenshot run?
+if let launch = DemoLaunch<ScreenshotRoute>.current() {
+    // ephemeral store, blocked network, animations off, launch.locale, launch.clock…
+    seedDemo(clock: launch.clock, locale: launch.locale.locale)
+    apply(launch.route)
+}
+
+// Once the route is applied and laid out
+DemoReady.markReady(value: "home")
+```
+
+`DemoReady.markReady` raises a one-point transparent window above everything: a marker that
+XCUITest finds even when the app's content lives under sheets and covers. In a hierarchy
+without modals, `View.demoReadyMarker(isReady)` does the same.
+
+The launch arguments also carry `-AppleLanguages (fr) -AppleLocale fr_FR`, so the process runs
+in the shot's locale with no code in the app.
+
+### 5. The host
+
+The status bar is the simulator's: the host sets it before each run, from the same typed values.
+
+```swift
+let targets: [ScreenshotDeviceTarget] = [
+    .init(simulatorName: "iPhone 17 Pro Max", runtime: "iOS 27.2"),
+    .init(simulatorName: "iPad Pro 13-inch (M5)", runtime: "iOS 27.2",
+          statusBar: .init(time: "21:30", batteryLevel: 80)),
+]
+// xcrun simctl status_bar <udid> <target.statusBar.simctlArguments>
+// xcrun simctl ui <udid> appearance <target.appearance>
+// xcodebuild test-without-building … -destination "platform=iOS Simulator,id=<udid>" \
+//     TEST_RUNNER_SCREENSHOTS_DIR=<dir> TEST_RUNNER_SCREENSHOTS_APPEARANCE=dark
+// xcrun simctl status_bar <udid> clear
+```
+
+| Runner environment | Meaning |
+|---|---|
+| `SCREENSHOTS_DIR` | Where the `<locale>/` folders go; attachments only when unset. |
+| `SCREENSHOTS_APPEARANCE` | `light` or `dark`: only the shots of that appearance are taken. |
+
+A simulator process writes to the host's file system directly; when it can't, every capture is
+still in the result bundle (`xcrun xcresulttool export attachments`).
+
+## Testing
+
+```sh
+swift test
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).
