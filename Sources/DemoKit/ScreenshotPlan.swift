@@ -35,7 +35,7 @@ public struct DeviceFamilies: OptionSet, Hashable, Codable, Sendable {
 }
 
 /// One capture: a route the app applies, and how the capture is taken.
-public struct Shot<Route: Codable & Sendable>: Sendable {
+public struct Shot<Route: DemoRoute>: Sendable {
 
     /// The file name's stem ("home-shots"): lowercase, hyphenated.
     public var name: String
@@ -64,15 +64,15 @@ public struct Shot<Route: Codable & Sendable>: Sendable {
     /// How long each step waits for its element before the shot fails.
     public var stepTimeout: Duration
 
-    /// The name of the environment this shot plays in, over the plan's; `nil` for the plan's.
-    public var environment: String?
+    /// The environment this shot plays in, over the plan's; `nil` for the plan's.
+    public var environment: Route.Environment?
 
     /// Creates a shot.
     ///
     /// - Parameter name: The file name's stem.
     /// - Parameter route: What the app shows.
     /// - Parameter steps: The gestures played once the route is on screen, before the capture.
-    /// - Parameter environment: The name of the environment this shot plays in, `nil` for the plan's.
+    /// - Parameter environment: The environment this shot plays in, `nil` for the plan's.
     /// - Parameter orientation: The interface orientation.
     /// - Parameter appearance: The interface appearance.
     /// - Parameter devices: The device families the shot is taken on.
@@ -83,7 +83,7 @@ public struct Shot<Route: Codable & Sendable>: Sendable {
         _ name: String,
         route: Route,
         steps: [ScreenshotStep] = [],
-        environment: String? = nil,
+        environment: Route.Environment? = nil,
         orientation: ShotOrientation = .portrait,
         appearance: DemoAppearance = .dark,
         devices: DeviceFamilies = .all,
@@ -112,7 +112,7 @@ public struct Shot<Route: Codable & Sendable>: Sendable {
 ///     Shot("home-landscape", route: .home(cue: "3"), orientation: .landscape, devices: .pad),
 /// ])
 /// ```
-public struct ScreenshotPlan<Route: Codable & Sendable>: Sendable {
+public struct ScreenshotPlan<Route: DemoRoute>: Sendable {
 
     /// The locales to run, in order.
     public var locales: [DemoLocale]
@@ -128,9 +128,9 @@ public struct ScreenshotPlan<Route: Codable & Sendable>: Sendable {
     /// explores. The app resolves the identifier to its catalog (see `DemoLaunch.catalog`).
     public var catalog: String?
 
-    /// The name of the environment the shots play in (see `DemoCatalog.makeEnvironment`),
-    /// `nil` for the catalog's own; a shot may name its own over it.
-    public var environment: String?
+    /// The environment the shots play in (see `DemoCatalog.makeEnvironment`), `nil` for the
+    /// catalog's own; a shot may set its own over it.
+    public var environment: Route.Environment?
 
     /// Creates a plan.
     ///
@@ -139,9 +139,8 @@ public struct ScreenshotPlan<Route: Codable & Sendable>: Sendable {
     /// - Parameter fixedTime: The instant the demo content is dated from.
     /// - Parameter catalog: The catalog the app seeds for the shots, `nil` for its own demo
     ///   content; only its `identifier` reaches the app.
-    /// - Parameter environment: The name of the environment the shots play in, `nil` for the
-    ///   catalog's own.
-    public init(locales: [DemoLocale], shots: [Shot<Route>], fixedTime: Date? = nil, catalog: (any DemoCatalog)? = nil, environment: String? = nil) {
+    /// - Parameter environment: The environment the shots play in, `nil` for the catalog's own.
+    public init(locales: [DemoLocale], shots: [Shot<Route>], fixedTime: Date? = nil, catalog: (any DemoCatalog)? = nil, environment: Route.Environment? = nil) {
         self.init(locales: locales, shots: shots, fixedTime: fixedTime, catalogIdentifier: catalog?.identifier, environment: environment)
     }
 
@@ -152,9 +151,8 @@ public struct ScreenshotPlan<Route: Codable & Sendable>: Sendable {
     /// - Parameter fixedTime: The instant the demo content is dated from.
     /// - Parameter catalogIdentifier: The identifier of the catalog the app seeds, `nil` for
     ///   its own demo content.
-    /// - Parameter environment: The name of the environment the shots play in, `nil` for the
-    ///   catalog's own.
-    public init(locales: [DemoLocale], shots: [Shot<Route>], fixedTime: Date? = nil, catalogIdentifier: String?, environment: String? = nil) {
+    /// - Parameter environment: The environment the shots play in, `nil` for the catalog's own.
+    public init(locales: [DemoLocale], shots: [Shot<Route>], fixedTime: Date? = nil, catalogIdentifier: String?, environment: Route.Environment? = nil) {
         self.locales = locales
         self.shots = shots
         self.fixedTime = fixedTime

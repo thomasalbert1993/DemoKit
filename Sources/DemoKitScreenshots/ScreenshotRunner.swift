@@ -41,7 +41,7 @@ public struct ScreenshotRecord: Sendable {
 /// The files go to `ScreenshotOutput.directory/<locale>/<device>-<NN>-<shot>.png`: a simulator
 /// process writes to the host's file system directly. Every capture is also attached to the
 /// test, so `xcrun xcresulttool export attachments` recovers them when no directory is set.
-public struct ScreenshotRunner<Route: Codable & Sendable> {
+public struct ScreenshotRunner<Route: DemoRoute> {
 
     /// The plan to run.
     public let plan: ScreenshotPlan<Route>

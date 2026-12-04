@@ -143,9 +143,21 @@ struct ScreenshotPlanCatalogTests {
     }
 }
 
+@MainActor
 struct DemoEnvironmentPlumbingTests {
 
-    private struct Connectivity: Hashable, Sendable { var cloud: Bool }
+    private struct Connectivity: Codable, Hashable, Sendable {
+        var cloud: Bool
+        static let connected = Connectivity(cloud: true)
+        static let offline = Connectivity(cloud: false)
+    }
+
+    private enum WorldRoute: DemoRoute {
+        case home
+        var screen: Screen { .home }
+        enum Screen: Hashable, Sendable { case home }
+        typealias Environment = Connectivity
+    }
 
     private struct PlainCatalog: DemoCatalog {
         let identifier = "plain"
@@ -157,29 +169,38 @@ struct DemoEnvironmentPlumbingTests {
         let identifier = "world"
         let version = 1
         func makeContent(locale: Locale, clock: DemoClock) -> String { "content" }
-        func makeEnvironment() -> Connectivity { Connectivity(cloud: true) }
+        func makeEnvironment() -> Connectivity { .connected }
     }
 
     @Test func catalogsHaveNoEnvironmentUnlessTheySayOtherwise() {
         let plain: Void = PlainCatalog().makeEnvironment()
         _ = plain
-        #expect(WorldCatalog().makeEnvironment() == Connectivity(cloud: true))
+        #expect(WorldCatalog().makeEnvironment() == .connected)
     }
 
-    @Test func theShotsEnvironmentWinsOverThePlans() throws {
+    @Test func routesHaveNoEnvironmentUnlessTheySayOtherwise() throws {
+        let launch = DemoLaunch(locale: .enUS, route: TestRoute.list)
+        #expect(launch.environment == nil)
+        let decoded = try DemoLaunch<TestRoute>.decode(try launch.encoded())
+        #expect(decoded.environment == nil)
+        #expect(NoDemoEnvironment() == NoDemoEnvironment())
+    }
+
+    @Test func theShotsEnvironmentWinsOverThePlansAndTravelsWhole() throws {
         let plan = ScreenshotPlan(locales: [.enUS], shots: [
-            Shot("connected", route: TestRoute.list),
-            Shot("offline", route: TestRoute.list, environment: "offline"),
-        ], catalog: WorldCatalog(), environment: "connected")
+            Shot("connected", route: WorldRoute.home),
+            Shot("offline", route: WorldRoute.home, environment: .offline),
+        ], catalog: WorldCatalog(), environment: .connected)
 
         let first = plan.launch(for: plan.shots[0], in: .enUS)
         let second = plan.launch(for: plan.shots[1], in: .enUS)
-        #expect(first.environment == "connected")
-        #expect(second.environment == "offline")
+        #expect(first.environment == .connected)
+        #expect(second.environment == .offline)
         #expect(first.catalog == "world")
 
-        let decoded = try DemoLaunch<TestRoute>.decode(try second.encoded())
-        #expect(decoded.environment == "offline")
-        #expect(ScreenshotPlan(locales: [.enUS], shots: [Shot("x", route: TestRoute.list)]).launch(for: Shot("x", route: TestRoute.list), in: .enUS).environment == nil)
+        let decoded = try DemoLaunch<WorldRoute>.decode(try second.encoded())
+        #expect(decoded.environment == .offline)
+        #expect(ScreenshotSession(launch: decoded).environment == .offline)
+        #expect(ScreenshotPlan(locales: [.enUS], shots: [Shot("x", route: WorldRoute.home)]).launch(for: Shot("x", route: WorldRoute.home), in: .enUS).environment == nil)
     }
 }

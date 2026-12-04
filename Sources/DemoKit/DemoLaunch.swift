@@ -13,8 +13,8 @@ import Foundation
 /// if let launch = DemoLaunch<ScreenshotRoute>.current() { … }
 /// ```
 ///
-/// The route is any `Codable` type the app and its UI test bundle share.
-public struct DemoLaunch<Route: Codable & Sendable>: Codable, Sendable {
+/// The route is a `DemoRoute` the app and its UI test bundle share.
+public struct DemoLaunch<Route: DemoRoute>: Codable, Sendable {
 
     /// The locale the app runs in.
     public var locale: DemoLocale
@@ -37,10 +37,9 @@ public struct DemoLaunch<Route: Codable & Sendable>: Codable, Sendable {
     /// crosses from the test to the app.
     public var catalog: String?
 
-    /// The name of the environment the demo plays in (see `DemoCatalog.makeEnvironment`),
-    /// `nil` for the catalog's own. Like the catalog, only the name crosses to the app, which
-    /// resolves it.
-    public var environment: String?
+    /// The environment the demo plays in (see `DemoCatalog.makeEnvironment`), `nil` for the
+    /// catalog's own. Travels whole: the app gets the value the plan wrote.
+    public var environment: Route.Environment?
 
     /// Creates a launch descriptor.
     ///
@@ -50,8 +49,8 @@ public struct DemoLaunch<Route: Codable & Sendable>: Codable, Sendable {
     /// - Parameter orientation: The interface orientation.
     /// - Parameter appearance: The interface appearance.
     /// - Parameter catalog: The identifier of the catalog to seed, `nil` for the app's own.
-    /// - Parameter environment: The name of the environment to play in, `nil` for the catalog's own.
-    public init(locale: DemoLocale, route: Route, fixedTime: Date? = nil, orientation: ShotOrientation = .portrait, appearance: DemoAppearance = .dark, catalog: String? = nil, environment: String? = nil) {
+    /// - Parameter environment: The environment to play in, `nil` for the catalog's own.
+    public init(locale: DemoLocale, route: Route, fixedTime: Date? = nil, orientation: ShotOrientation = .portrait, appearance: DemoAppearance = .dark, catalog: String? = nil, environment: Route.Environment? = nil) {
         self.locale = locale
         self.route = route
         self.fixedTime = fixedTime

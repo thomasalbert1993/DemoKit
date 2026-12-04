@@ -2,9 +2,18 @@ import Foundation
 import Testing
 @testable import DemoKit
 
-enum TestRoute: Codable, Hashable, Sendable {
+enum TestRoute: DemoRoute {
     case list
     case detail(number: String, scrollTo: Int)
+
+    var screen: Screen {
+        switch self {
+            case .list: .list
+            case .detail: .detail
+        }
+    }
+
+    enum Screen: Hashable, Sendable { case list, detail }
 }
 
 struct DemoLaunchTests {

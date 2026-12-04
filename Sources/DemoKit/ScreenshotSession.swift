@@ -19,6 +19,7 @@ import Foundation
 ///         }
 ///     }
 ///     enum Screen: Hashable, Sendable { case projectsList, home, editor }
+///     typealias Environment = Connectivity      // what a run may play in, typed; omit for none
 /// }
 /// ```
 public protocol DemoRoute: Codable, Hashable, Sendable {
@@ -26,12 +27,21 @@ public protocol DemoRoute: Codable, Hashable, Sendable {
     /// The screens the routes end on.
     associatedtype Screen: Hashable & Sendable
 
+    /// The world a run plays in (see `DemoCatalog.Environment`), travelling whole in the
+    /// launch so a plan or a shot sets it as a value: `environment: .offline`. None by default.
+    associatedtype Environment: Codable & Hashable & Sendable = NoDemoEnvironment
+
     /// The screen the capture shows once the route is applied.
     var screen: Screen { get }
 }
 
+/// The environment of a route that has none.
+public struct NoDemoEnvironment: Codable, Hashable, Sendable {
+    public init() {}
+}
+
 /// What a process launch said about a screenshot run.
-public enum LaunchDetection<Route: Codable & Sendable>: Sendable {
+public enum LaunchDetection<Route: DemoRoute>: Sendable {
 
     /// A normal launch.
     case none
@@ -127,8 +137,8 @@ public final class ScreenshotSession<Route: DemoRoute>: DemoScreenReporting {
     /// The identifier of the catalog to seed, `nil` for the app's own demo content.
     public var catalog: String? { launch.catalog }
 
-    /// The name of the environment to play in, `nil` for the catalog's own.
-    public var environment: String? { launch.environment }
+    /// The environment to play in, `nil` for the catalog's own.
+    public var environment: Route.Environment? { launch.environment }
 
     /// How long every screen is left to settle before the marker goes up, on top of a
     /// screen's own extra delay.
