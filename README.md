@@ -26,7 +26,7 @@ Swift 6.3 / Xcode 27.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.4.0")
+    .package(url: "https://github.com/thomasalbert1993/DemoKit", from: "0.5.0")
 ]
 ```
 
@@ -155,6 +155,12 @@ PopoverContent().demoContainer(Control.networkPopover)
 
 `tap`, `longPress`, `swipe`, `type(_:into:)`, `waitFor`, `wait`: every step waits for its element up
 to the shot's `stepTimeout` and fails the shot with the missing identifier otherwise.
+
+A catalog may also describe the **environment** the demo plays in — the world around the
+content that no store holds (connectivity, a connected device, a signed-in account…), as an
+`Environment` type of the app's, built by `makeEnvironment()`; the app installs it as fakes on its
+services so every screen tells the same story. A plan or a shot may name another environment
+(`environment: "offline"`), resolved by the app like the catalog.
 
 A plan may name the catalog to seed, when the screenshots want fuller content than the demo a
 newcomer explores: `ScreenshotPlan(…, catalog: ShowcaseCatalog())` or `catalogIdentifier:

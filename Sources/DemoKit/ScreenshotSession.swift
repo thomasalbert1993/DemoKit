@@ -127,6 +127,9 @@ public final class ScreenshotSession<Route: DemoRoute>: DemoScreenReporting {
     /// The identifier of the catalog to seed, `nil` for the app's own demo content.
     public var catalog: String? { launch.catalog }
 
+    /// The name of the environment to play in, `nil` for the catalog's own.
+    public var environment: String? { launch.environment }
+
     /// How long every screen is left to settle before the marker goes up, on top of a
     /// screen's own extra delay.
     public var settleDelay: TimeInterval = 0.8
